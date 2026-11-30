@@ -205,6 +205,10 @@ print(resp.choices[0].message.content)
 
 Chat is stateless by default: each request opens a new muse.ai thread and sends the full `messages` history, so clients never share a thread. Pass a stable `user` to keep one conversation on one thread; follow-ups then send only the new user turn, which is faster. The key is scoped by API key, so two keys sending the same `user` stay apart. Each account serves `MUSE2API_ACCOUNT_MAX_CONCURRENCY` conversations at once (default 4), one tab each, and keeps `MUSE2API_WARM_THREADS` started threads (default 2) so a new conversation answers in about 5s instead of 20-40s. Each muse.ai account runs on one cloud VM, and conversations on the same account slow each other down: measured on one account, one request at a time took about 5s, three at once about 20s each, and ten at once 33-95s with a timeout. More tabs per account do not help; for about 10 people use 3 or more accounts, which the pool spreads requests across.
 
+**Which thread a request used**
+
+Every chat request logs the thread it went to: `thread=follow-up (612 of 18402 chars, hint='…')` when the saved conversation was continued (only the new user turn was sent), `thread=new (the saved conversation does not continue this request, hint='…')` when it could not be, and ``thread=new (no `user` in the request)`` for a request without a `user` — the last one also warns when the request carried a conversation, because the whole prompt is sent again. A prompt the page truncated (its input has a length cap) is refused with an error instead of being sent half.
+
 **Text to image**
 
 ```bash

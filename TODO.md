@@ -206,3 +206,17 @@ anonymous requests used to latch onto each other's threads.
   thread. README "Multi-turn conversations" documents `user` and raising
   `MUSE2API_ACCOUNT_MAX_CONCURRENCY`.
 - Regression tests in `tests/test_browser_tabs.py` and `tests/test_api.py`.
+
+**Done (2026-11-30)**:
+- A prompt the page truncated is no longer sent: `_send` compares the length
+  the composer reports with the length of the prompt and raises
+  `UpstreamError` when the page kept less, instead of warning and asking
+  half a question. The comparison counts UTF-16 units (what JavaScript
+  counts) and folds CRLF into LF, so an emoji or a Windows line ending does
+  not look like a truncation.
+- Every request now says which thread it used: `thread=follow-up (612 of
+  18402 chars, hint='…')`, `thread=new (the saved conversation does not
+  continue this request, hint='…')` or `thread=new (no `user` in the
+  request)`, plus a warning when a request carries a conversation without a
+  `user` and the whole prompt is therefore sent again.
+- Regression tests in `tests/test_prompt_integrity.py`.
