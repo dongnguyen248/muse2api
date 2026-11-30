@@ -205,6 +205,10 @@ print(resp.choices[0].message.content)
 
 对话默认无状态：每个请求都在 muse.ai 开一个新对话，并发送完整的 `messages` 历史，不同客户端不会接进同一个对话。传一个固定的 `user`，同一段对话就会留在同一个对话里，后续只发送新的用户消息，速度更快。这个标识按 API key 隔离，两把 key 传相同的 `user` 也不会混在一起。每个账号同时服务 `MUSE2API_ACCOUNT_MAX_CONCURRENCY` 段对话（默认 4），每段一个标签页；并预先开好 `MUSE2API_WARM_THREADS` 个对话（默认 2），新对话约 5 秒就能回复，而不是 20～40 秒。每个 muse.ai 账号只有一台云端虚拟机，同一账号上的多段对话会互相拖慢：实测一个账号一次一个请求约 5 秒，同时三个各约 20 秒，同时十个要 33～95 秒并有超时。给一个账号多开标签页没有用；10 人左右请准备 3 个以上账号，账号池会把请求分摊过去。
 
+**请求进了哪个对话**
+
+每次聊天请求都会记录它进了哪个对话：接上了已保存的对话时是 `thread=follow-up (612 of 18402 chars, hint='…')`（只发送新的用户消息），接不上时是 `thread=new (the saved conversation does not continue this request, hint='…')`，请求里没有 `user` 时是 ``thread=new (no `user` in the request)``——最后这种情况如果请求本身还带着对话历史，会再警告一次，因为整段提示词会被重发。页面把提示词截断时（输入框有长度上限），服务会直接报错，而不是把半截提示词发出去。
+
 **文生图**
 
 ```bash

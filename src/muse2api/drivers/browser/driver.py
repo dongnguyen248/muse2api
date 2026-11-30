@@ -107,6 +107,23 @@ def _common_prefix(a: str, b: str) -> str:
     return a[:i]
 
 
+def _utf16_len(text: str) -> int:
+    """Length of ``text`` in UTF-16 code units — the unit JavaScript counts.
+
+    ``len(text)`` counts code points, so one emoji (a code point outside the
+    BMP) is two UTF-16 units: comparing the page's length against ``len()``
+    would call an intact prompt truncated. A textarea also folds CRLF into LF,
+    so the line endings are normalised first.
+    """
+    folded = text.replace("\r\n", "\n").replace("\r", "\n")
+    return len(folded.encode("utf-16-le")) // 2
+
+
+def _conversation_turns(turns: list[tuple[str, str]]) -> int:
+    """Number of chat turns in ``turns``, without the system/developer block."""
+    return sum(1 for role, _ in turns if role not in ("system", "developer"))
+
+
 class SnapshotDeltas:
     """Turn cumulative page snapshots into append-only stream deltas.
 
@@ -501,10 +518,21 @@ class BrowserDriver(MuseDriver):
         res = await tab.session.evaluate(dom.fill_input(prompt))
         if not (res or {}).get("ok"):
             raise UpstreamError(f"cannot fill chat input: {(res or {}).get('err')}")
-        _prompt_debug(f"fill page_len={(res or {}).get('len')} prompt_len={len(prompt)}")
-        if (res or {}).get("len") != len(prompt):
-            log.warning("chat input holds %s chars, prompt has %s — the page "
-                        "truncated the prompt", (res or {}).get("len"), len(prompt))
+        page_len = (res or {}).get("len")
+        expected = _utf16_len(prompt)
+        _prompt_debug(f"fill page_len={page_len} prompt_len={len(prompt)} "
+                      f"expected_len={expected}")
+        if isinstance(page_len, int) and page_len < expected:
+            # The page kept only part of the prompt (its input has a length
+            # cap). Sending that would ask half a question, and the client
+            # cannot tell the answer apart from a model that ignored the
+            # instructions — so refuse instead of sending a truncated prompt.
+            raise UpstreamError(
+                f"the chat input holds {page_len} of {expected} characters: "
+                "the page truncated the prompt, which was not sent")
+        if isinstance(page_len, int) and page_len != expected:
+            log.warning("chat input holds %s characters, prompt has %s — "
+                        "the page changed the text", page_len, expected)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             if await tab.session.evaluate(dom.CLICK_SEND) == "clicked":
@@ -636,6 +664,8 @@ class BrowserDriver(MuseDriver):
             if follow and len(req.images) >= tab.image_count and (
                 tab.thread_url or await self._live_continuation(tab)
             ):
+                log.info("thread=follow-up (%d of %d chars, hint=%r)",
+                         len(follow), len(req.prompt), hint)
                 _prompt_debug("thread=reused (follow-up on the saved conversation)")
                 if await self._on_thread(tab) or await self._live_continuation(tab):
                     log.info("reusing hot page %s", tab.thread_url or "open page")
@@ -645,6 +675,16 @@ class BrowserDriver(MuseDriver):
                 prompt = follow
                 images = req.images[tab.image_count:]
             else:
+                # Say out loud why the request did not continue the saved
+                # conversation. Without it a client that expects a follow-up
+                # sees a new thread and the whole prompt sent again, and the
+                # log cannot explain the answer that came back.
+                reason = ("no `user` in the request" if not hint
+                          else "the saved conversation does not continue this request")
+                log.info("thread=new (%s%s)", reason, f", hint={hint!r}" if hint else "")
+                if not hint and _conversation_turns(req.turns) > 1:
+                    log.warning("request continues a conversation but carries no `user`; "
+                                "opening a new thread and sending the whole prompt")
                 saved = account.meta.get("hot_page")
                 if isinstance(saved, dict) and (saved.get("hint") or "") == hint:
                     account.meta.pop("hot_page", None)
@@ -654,7 +694,7 @@ class BrowserDriver(MuseDriver):
                     self._forget(tab)
                 else:
                     log.info("opening a new thread")
-                    _prompt_debug("thread=new")
+                    _prompt_debug(f"thread=new ({reason})")
                     await self._new_thread(tab)
                     fresh = True
             base = await self._state(tab)
