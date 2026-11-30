@@ -679,14 +679,22 @@ class BrowserDriver(MuseDriver):
                 # conversation. Without it a client that expects a follow-up
                 # sees a new thread and the whole prompt sent again, and the
                 # log cannot explain the answer that came back.
-                reason = ("no `user` in the request" if not hint
-                          else "the saved conversation does not continue this request")
+                saved = account.meta.get("hot_page")
+                saved_for_hint = isinstance(saved, dict) and (saved.get("hint") or "") == hint
+                if not hint:
+                    reason = "no `user` in the request"
+                elif not tab.turns and not (hint and saved_for_hint):
+                    # The first request of this conversation: there is nothing
+                    # to continue yet, which is not the same as a saved
+                    # conversation the request fails to continue.
+                    reason = "no saved conversation for this `user` yet"
+                else:
+                    reason = "the saved conversation does not continue this request"
                 log.info("thread=new (%s%s)", reason, f", hint={hint!r}" if hint else "")
                 if not hint and _conversation_turns(req.turns) > 1:
                     log.warning("request continues a conversation but carries no `user`; "
                                 "opening a new thread and sending the whole prompt")
-                saved = account.meta.get("hot_page")
-                if isinstance(saved, dict) and (saved.get("hint") or "") == hint:
+                if saved_for_hint:
                     account.meta.pop("hot_page", None)
                 if tab.warm:
                     log.info("using a warm thread")

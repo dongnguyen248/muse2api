@@ -207,7 +207,7 @@ Chat is stateless by default: each request opens a new muse.ai thread and sends 
 
 **Which thread a request used**
 
-Every chat request logs the thread it went to: `thread=follow-up (612 of 18402 chars, hint='…')` when the saved conversation was continued (only the new user turn was sent), `thread=new (the saved conversation does not continue this request, hint='…')` when it could not be, and ``thread=new (no `user` in the request)`` for a request without a `user` — the last one also warns when the request carried a conversation, because the whole prompt is sent again. A prompt the page truncated (its input has a length cap) is refused with an error instead of being sent half.
+Every chat request logs the thread it went to: `thread=follow-up (612 of 18402 chars, hint='…')` when the saved conversation was continued (only the new user turn was sent), `thread=new (no saved conversation for this \`user\` yet, hint='…')` for the first request of a conversation, `thread=new (the saved conversation does not continue this request, hint='…')` when the saved one could not be continued, and ``thread=new (no `user` in the request)`` for a request without a `user` — the last one also warns when the request carried a conversation, because the whole prompt is sent again. A prompt the page truncated (its input has a length cap) is refused with an error instead of being sent half.
 
 **Text to image**
 
