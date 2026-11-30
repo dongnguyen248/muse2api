@@ -103,6 +103,7 @@ def _reply(text: str, count: int = 1) -> dict:
 
 @pytest.fixture
 def rig(tmp_path, monkeypatch):
+    ACC.meta.clear()  # no hot page left over from an earlier test
     session = _ScriptedSession()
     drv = BrowserDriver(Settings(_env_file=None, data_dir=tmp_path,
                                  account_max_concurrency=2, warm_threads=0))
@@ -174,6 +175,19 @@ async def test_a_follow_up_says_it_continued_the_thread(rig, caplog):
     assert any(m.startswith("thread=follow-up (") and "hint='k1'" in m for m in messages)
     # Only the new user turn went to the thread, not the whole prompt.
     assert session.fills[-1] == "q2"
+
+
+async def test_the_first_request_of_a_conversation_says_so(rig, caplog):
+    drv, session = rig
+    session.queue({"agentCount": 0, "lastText": ""}, _reply("A1"))
+    first = _req("q1", conversation_hint="k1", turns=[("user", "q1")])
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        await drv.chat_complete(ACC, first)
+
+    messages = [record.getMessage() for record in caplog.records]
+    # Nothing was saved yet, so there is no conversation to continue.
+    assert "thread=new (no saved conversation for this `user` yet, hint='k1')" in messages
+    assert not any("does not continue this request" in m for m in messages)
 
 
 async def test_a_new_thread_says_why_the_saved_one_does_not_fit(rig, caplog):

@@ -207,7 +207,7 @@ print(resp.choices[0].message.content)
 
 **请求进了哪个对话**
 
-每次聊天请求都会记录它进了哪个对话：接上了已保存的对话时是 `thread=follow-up (612 of 18402 chars, hint='…')`（只发送新的用户消息），接不上时是 `thread=new (the saved conversation does not continue this request, hint='…')`，请求里没有 `user` 时是 ``thread=new (no `user` in the request)``——最后这种情况如果请求本身还带着对话历史，会再警告一次，因为整段提示词会被重发。页面把提示词截断时（输入框有长度上限），服务会直接报错，而不是把半截提示词发出去。
+每次聊天请求都会记录它进了哪个对话：接上了已保存的对话时是 `thread=follow-up (612 of 18402 chars, hint='…')`（只发送新的用户消息），一段对话的第一个请求是 `thread=new (no saved conversation for this \`user\` yet, hint='…')`，接不上已保存的对话时是 `thread=new (the saved conversation does not continue this request, hint='…')`，请求里没有 `user` 时是 ``thread=new (no `user` in the request)``——最后这种情况如果请求本身还带着对话历史，会再警告一次，因为整段提示词会被重发。页面把提示词截断时（输入框有长度上限），服务会直接报错，而不是把半截提示词发出去。
 
 **文生图**
 

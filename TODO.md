@@ -215,7 +215,8 @@ anonymous requests used to latch onto each other's threads.
   counts) and folds CRLF into LF, so an emoji or a Windows line ending does
   not look like a truncation.
 - Every request now says which thread it used: `thread=follow-up (612 of
-  18402 chars, hint='…')`, `thread=new (the saved conversation does not
+  18402 chars, hint='…')`, `thread=new (no saved conversation for this
+  `user` yet, hint='…')`, `thread=new (the saved conversation does not
   continue this request, hint='…')` or `thread=new (no `user` in the
   request)`, plus a warning when a request carries a conversation without a
   `user` and the whole prompt is therefore sent again.
